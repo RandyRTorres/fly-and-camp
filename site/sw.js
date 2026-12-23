@@ -1,5 +1,5 @@
 // Fly & Camp service worker: offline app shell, fresh fares, cached photos, cheap-weekend alerts.
-const V = "fc-v2";
+const V = "fc-v3";
 const SHELL = ["./", "index.html", "credits.html", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -14,7 +14,8 @@ self.addEventListener("fetch", e => {
   if (u.pathname.includes("/img/")) {
     e.respondWith(caches.match(e.request).then(m => m || fetch(e.request).then(put)));
   } else {
-    e.respondWith(fetch(e.request).then(put).catch(() => caches.match(e.request, {ignoreSearch: true})));
+    // always ask the server (no stale copies), fall back to the saved copy when offline
+    e.respondWith(fetch(e.request.url, {cache: "no-cache", credentials: "same-origin"}).then(put).catch(() => caches.match(e.request, {ignoreSearch: true})));
   }
 });
 self.addEventListener("push", e => {
