@@ -69,17 +69,19 @@ const dOf=(w,off)=>new Date(T0+(w*7+off)*DAY);
 const md=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
 const wd=d=>d.toLocaleDateString("en-US",{weekday:"short",timeZone:"UTC"});
 const t12=t=>{let[h,m]=t.split(":").map(Number);const ap=h>=12?"pm":"am";h=h%12||12;return h+(m?":"+String(m).padStart(2,"0"):"")+" "+ap};
-const opt=w=>{const c=[w.s,st.mon&&w.m,st.any&&w.a,st.mon&&st.any&&w.b].filter(Boolean);return c.length?c.reduce((p,q)=>q[0]<p[0]?q:p):null};
+const KEYS=()=>["s03","s13",...(st.mon?["s04","s14"]:[]),...(st.any?["a03","a13",...(st.mon?["a04","a14"]:[])]:[])];
+function bestIn(w,f,t){let b=null;for(const k of KEYS()){const x=w[k];if(!x||dOf(w.w,x[3])<f||dOf(w.w,x[6])>t)continue;if(!b||x[0]<b[0])b=x}return b}
 function weeks(area){const f=Date.parse(st.from+"T00:00:00Z"),t=Date.parse(st.to+"T00:00:00Z");
- return (D.fares[area]||[]).map(w=>({w:w.w,x:opt(w)})).filter(o=>o.x&&dOf(o.w,0)>=f&&dOf(o.w,o.x[6])<=t)}
+ return (D.fares[area]||[]).map(w=>({w:w.w,x:bestIn(w,f,t)})).filter(o=>o.x)}
 const gf=x=>{const o=dOf(x.w,x.x[3]),b=dOf(x.w,x.x[6]);return "https://www.google.com/travel/flights?q="+encodeURIComponent(`Flights from ${x.x[1]} to ${x.x[2]} on ${iso(o)} through ${iso(b)}`)+"&curr=USD"};
 const span=x=>{const o=dOf(x.w,x.x[3]),b=dOf(x.w,x.x[6]);return `${wd(o)} ${md(o)} to ${wd(b)} ${md(b)}`};
 const short=x=>{const o=dOf(x.w,x.x[3]),e=dOf(x.w,x.x[6]);return md(o)+"-"+(o.getUTCMonth()==e.getUTCMonth()?e.getUTCDate():md(e))};
+const when=x=>{const o=dOf(x.w,x.x[3]),b=dOf(x.w,x.x[6]);return `${wd(o)} ${md(o)} ${t12(x.x[4])} to ${wd(b)} ${md(b)}`};
 const sitesOf=a=>D.sites.filter(s=>s.area==a);
 const img=(s,cls)=>s.img?`<img ${cls?`class=${cls}`:""} src="${s.img}" alt="" loading=lazy>`:`<div class="${cls||""} ph"></div>`;
 const total=p=>st.people>1?` · ${st.people} of you about $${p*st.people}`:"";
 const ago=()=>{const h=Math.round((Date.now()-Date.parse(D.updated))/36e5);return h<1?"less than an hour ago":h<48?h+" hour"+(h==1?"":"s")+" ago":Math.round(h/24)+" days ago"};
-function save(){localStorage.setItem("flycamp",JSON.stringify(st))}
+function save(){localStorage.setItem("flycamp2",JSON.stringify(st))}
 function home(){
  const mn=iso(T0),mx=iso(MAXD);
  app().innerHTML=`<div class=top><h1>Fly &amp; Camp</h1><span>${installEvt?`<button class=share id=inst>Install app</button> `:""}${navigator.share?`<button class=share id=sh>Share</button>`:""}</span></div><p class=tag>Cheap weekend flights from South Florida to wild, quiet campsites.</p>
@@ -103,7 +105,7 @@ function home(){
  opts();list();
 }
 function opts(){
- $("opts").innerHTML=`Out ${st.any?"any time Thu or Fri":"Thu after 4 pm or Fri before 11 am"} · back ${st.mon?"Sun or Mon":"Sunday"} · ${st.people==1?"per person":st.people+" people"} · <a href=# id=chg>Change</a>`;
+ $("opts").innerHTML=`Out ${st.any?"any time Thu or Fri":"Thu after 6 pm or Fri before 9 am"} · back ${st.mon?"Sun or Mon":"Sunday"} · ${st.people==1?"per person":st.people+" people"} · <a href=# id=chg>Change</a>`;
  $("chg").onclick=e=>{e.preventDefault();$("more").classList.toggle("on")};
 }
 function flash(){const r=$("sum");if(r){r.classList.remove("fl");void r.offsetWidth;r.classList.add("fl")}}
@@ -111,13 +113,12 @@ function list(){
  const rows=[],none=[];
  for(const a of D.areas){const ws=weeks(a.code).sort((p,q)=>p.x[0]-q.x[0]);if(ws.length)rows.push({a,b:ws[0]});else none.push(a.name)}
  rows.sort((p,q)=>p.b.x[0]-q.b.x[0]);
- const f=Date.parse(st.from+"T00:00:00Z"),t=Date.parse(st.to+"T00:00:00Z");
- let n=0,first=-1,last=-1;
- for(let w=0;w<D.weeks;w++){if(dOf(w,0)>=f&&dOf(w,st.mon?4:3)<=t){n++;if(first<0)first=w;last=w}}
- const sum=n?`Cheapest weekend for each place, ${wd(dOf(first,0))} ${md(dOf(first,0))} to ${wd(dOf(last,st.mon?4:3))} ${md(dOf(last,st.mon?4:3))} · ${n} weekend${n>1?"s":""}`:`Pick dates that include a Thursday through ${st.mon?"Monday":"Sunday"}.`;
+ const wk=new Set();for(const r of rows)for(const x of weeks(r.a.code))wk.add(x.w);const n=wk.size;
+ const F=new Date(st.from+"T00:00:00Z"),T=new Date(st.to+"T00:00:00Z");
+ const sum=n?`Cheapest weekend for each place, ${wd(F)} ${md(F)} to ${wd(T)} ${md(T)} · ${n} weekend${n>1?"s":""} with flights`:`No ${st.any?"":"Thursday-night or Friday-morning "}weekend flights between ${md(F)} and ${md(T)}. Try a wider range${st.any?"":" or tap Change"}.`;
  const mine=Object.entries(myAlerts);
  $("res").innerHTML=`${mine.length?`<div class=mine>Alerts on: ${mine.map(([c,v])=>{const a=D.areas.find(x=>x.code==c);return a?`<a href="#area/${c}">${esc(a.name)} under $${v}</a>`:""}).filter(Boolean).join(", ")}</div>`:""}<div class=sum id=sum>${sum}</div>
- <div class=list>${rows.map(({a,b})=>{const s=sitesOf(a.code);const dry=s.every(x=>x.flags.includes("alcohol"));return `<a class=area href="#area/${a.code}">${img(s[0])}<div class=t><b>${esc(a.name)}</b><div class=s>${short(b)} · ${esc(APS[b.x[1]]||b.x[1])} · ${s.length} site${s.length>1?"s":""}</div>${dry?`<div class="s warn">No drinking allowed</div>`:""}</div><div class=p><b>$${b.x[0]}</b>${st.people>1?`<div class=pt>$${b.x[0]*st.people} for ${st.people}</div>`:""}</div></a>`}).join("")||(n?"<p class=quiet>No weekend flights in these dates. Try a wider range.</p>":"")}</div>
+ <div class=list>${rows.map(({a,b})=>{const s=sitesOf(a.code);const dry=s.every(x=>x.flags.includes("alcohol"));return `<a class=area href="#area/${a.code}">${img(s[0])}<div class=t><b>${esc(a.name)}</b><div class=s>${when(b)}</div><div class=s>${esc(APS[b.x[1]]||b.x[1])} · ${s.length} site${s.length>1?"s":""}</div>${dry?`<div class="s warn">No drinking allowed</div>`:""}</div><div class=p><b>$${b.x[0]}</b>${st.people>1?`<div class=pt>$${b.x[0]*st.people} for ${st.people}</div>`:""}</div></a>`}).join("")||(n?"<p class=quiet>No weekend flights in these dates. Try a wider range.</p>":"")}</div>
  ${none.length&&n?`<p class=quiet>No flights at those times in your dates: ${none.map(esc).join(", ")}.${st.any?"":` <a href=# id=anyl style="color:var(--g);font-weight:600">Show flights at any time Thu or Fri</a>`}</p>`:""}
  <p class=quiet>Cheapest nonstop round trip per person for each weekend, from Fort Lauderdale, Palm Beach, Vero Beach, Melbourne, Orlando and Sanford. Google Flights prices, updated ${ago()}; seats sell out, so tap through for the live price. Bags cost extra. Rules change, so check fire bans before you go. <a href="credits.html">Photo credits</a></p>`;
  if($("anyl"))$("anyl").onclick=e=>{e.preventDefault();st.any=true;$("any").checked=true;save();opts();list();flash()};
@@ -178,7 +179,7 @@ async function saveAlerts(){
  return reg;
 }
 function priceSteps(code){
- const ps=(D.fares[code]||[]).flatMap(w=>[w.s,w.m,w.a,w.b].filter(Boolean).map(x=>x[0])).sort((a,b)=>a-b);
+ const ps=(D.fares[code]||[]).flatMap(w=>Object.keys(w).filter(k=>k!='w').map(k=>w[k][0])).sort((a,b)=>a-b);
  if(!ps.length)return [100,150,200];
  const lo=ps[0],med=ps[Math.floor(ps.length/2)],r10=v=>Math.max(10,Math.round(v/10)*10);
  return [...new Set([r10(lo*0.8),r10(lo)+(r10(lo)<lo?10:0),r10(lo*1.15),r10(med*0.9),r10(med)])].sort((a,b)=>a-b);
@@ -208,7 +209,7 @@ Promise.all([fetch("data/sites.json").then(r=>r.json()),fetch("data/fares.json",
  D={areas:S.areas,sites:S.sites,fares:F.fares,updated:F.updated,weeks:F.weeks};
  T0=Date.parse(F.thu0+"T00:00:00Z");MAXD=T0+(F.weeks*7+4)*DAY;
  const today=Date.now()-DAY,start=Math.max(T0,today),def=iso(start+90*DAY);
- try{Object.assign(st,JSON.parse(localStorage.getItem("flycamp")||"{}"))}catch(e){}
+ try{Object.assign(st,JSON.parse(localStorage.getItem("flycamp2")||"{}"))}catch(e){}
  if(!st.from||Date.parse(st.from)<start)st.from=iso(start);
  if(!st.to||Date.parse(st.to)<Date.parse(st.from))st.to=def;
  if(Date.parse(st.to)>MAXD)st.to=iso(MAXD);

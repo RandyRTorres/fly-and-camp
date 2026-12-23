@@ -5,12 +5,10 @@ Usage: make_fares.py AREAS_JSON RAW_SCAN_JSON_OR_DIR OUT_FARES_JSON [PREVIOUS_FA
 Areas missing from the new scan keep their previous weekends (re-dated), so one failed job never empties them.
 
 For each area and each weekend (Thursday index w from first_thu) it keeps the cheapest nonstop round trip
-per person, as compact arrays [price, origin, airport, out_day(0=Thu,1=Fri), out_time, out_airline,
-back_day(3=Sun,4=Mon), back_time, back_airline], in up to four variants:
-  s = out Thu after thu_after or Fri before fri_before, back Sunday
-  m = same, back Sunday or Monday (kept only if cheaper than s)
-  a = out any time Thu or Fri, back Sunday (kept only if cheaper than s)
-  b = any time out, back Sunday or Monday (kept only if cheaper than s, m and a)
+per person for every combination of: preferred departure time or any time (s/a), out Thursday or Friday
+(0/1) and back Sunday or Monday (3/4). Key examples: "s03" = Thursday night out, Sunday back.
+Each value is [price, origin, airport, out_day, out_time, out_airline, back_day, back_time, back_airline].
+Any-time options are kept only when cheaper than the preferred-time one for the same days.
 """
 import datetime as dt
 import glob
@@ -52,11 +50,10 @@ def main():
             else:
                 backs[(x["to"], x["from"], r["date"])].append((x["price"], hhmm, x["airline"]))
 
-    def best_out(o, ap, thu, strict):
-        c = [(p, 0, t, a) for p, t, a in outs.get((o, ap, str(thu)), [])
-             if not strict or int(t[:2]) >= cfg["thu_after"]]
-        c += [(p, 1, t, a) for p, t, a in outs.get((o, ap, str(thu + dt.timedelta(1))), [])
-              if not strict or int(t[:2]) < cfg["fri_before"]]
+    def best_out_day(o, ap, thu, od, strict):
+        day = thu + dt.timedelta(od)
+        ok = (lambda h: h >= cfg["thu_after"]) if od == 0 else (lambda h: h < cfg["fri_before"])
+        c = [(p, t, a) for p, t, a in outs.get((o, ap, str(day)), []) if not strict or ok(int(t[:2]))]
         return min(c) if c else None
 
     def best_back(o, ap, day):
@@ -72,31 +69,23 @@ def main():
             for strict in (True, False):
                 for o in cfg["origins"]:
                     for ap in area["airports"]:
-                        bo = best_out(o, ap, thu, strict)
-                        if not bo:
-                            continue
-                        for back_off in (3, 4):
-                            bb = best_back(o, ap, thu + dt.timedelta(back_off))
-                            if not bb:
+                        for od in (0, 1):
+                            bo = best_out_day(o, ap, thu, od, strict)
+                            if not bo:
                                 continue
-                            opt = [int(round(bo[0] + bb[0])), o, ap, bo[1], bo[2], bo[3], back_off, bb[1], bb[2]]
-                            key = ("s" if strict else "a") + ("s" if back_off == 3 else "m")
-                            if key not in best or opt[0] < best[key][0]:
-                                best[key] = opt
-            ss, sm, as_, am = (best.get(k) for k in ("ss", "sm", "as", "am"))
-
-            def low(*xs):
-                return min([x[0] for x in xs if x] or [10 ** 9])
-
+                            for back_off in (3, 4):
+                                bb = best_back(o, ap, thu + dt.timedelta(back_off))
+                                if not bb:
+                                    continue
+                                opt = [int(round(bo[0] + bb[0])), o, ap, od, bo[1], bo[2], back_off, bb[1], bb[2]]
+                                key = ("s" if strict else "a") + f"{od}{back_off}"
+                                if key not in best or opt[0] < best[key][0]:
+                                    best[key] = opt
             w = {"w": wi}
-            if ss:
-                w["s"] = ss
-            if sm and sm[0] < low(ss):
-                w["m"] = sm
-            if as_ and as_[0] < low(ss):
-                w["a"] = as_
-            if am and am[0] < low(ss, sm, as_):
-                w["b"] = am
+            for key, opt in best.items():
+                if key[0] == "a" and ("s" + key[1:]) in best and best["s" + key[1:]][0] <= opt[0]:
+                    continue  # the any-time choice is no cheaper than the preferred-time one
+                w[key] = opt
             if len(w) > 1:
                 weeks.append(w)
         if weeks:

@@ -65,8 +65,8 @@ def main():
         deals = []
         for area, cap in alerts.items():
             for w in fares["fares"].get(area, []):
-                opts = [w.get("s"), mon and w.get("m"), any_ and w.get("a"), mon and any_ and w.get("b")]
-                opts = [o for o in opts if o]
+                keys = ["s03", "s13"] + (["s04", "s14"] if mon else []) + ((["a03", "a13"] + (["a04", "a14"] if mon else [])) if any_ else [])
+                opts = [w[k] for k in keys if w.get(k)]
                 if not opts:
                     continue
                 o = min(opts, key=lambda x: x[0])
