@@ -55,6 +55,17 @@ jobs:
           git pull --rebase --autostash
           git push
 
+      - name: Send cheap-weekend alerts
+        if: steps.fares.outcome == 'success'
+        continue-on-error: true
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          VAPID_PRIVATE_PEM: ${{ secrets.VAPID_PRIVATE_PEM }}
+        run: |
+          if [ -z "$FIREBASE_SA" ]; then echo "alerts not set up yet"; exit 0; fi
+          pip install pywebpush google-auth requests
+          python scanner/notify.py site/data/fares.json site/data/sites.json
+
       - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v4
