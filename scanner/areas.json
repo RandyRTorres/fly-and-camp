@@ -1,0 +1,353 @@
+{
+ "origins": [
+  "FLL",
+  "PBI",
+  "VRB",
+  "MLB",
+  "MCO",
+  "SFB"
+ ],
+ "thu_after": 16,
+ "fri_before": 11,
+ "weeks": 34,
+ "areas": [
+  {
+   "code": "LAS",
+   "name": "Las Vegas",
+   "region": "Red rock desert",
+   "airports": [
+    "LAS"
+   ]
+  },
+  {
+   "code": "PHX",
+   "name": "Phoenix",
+   "region": "Desert lakes and pine rim",
+   "airports": [
+    "PHX"
+   ]
+  },
+  {
+   "code": "DEN",
+   "name": "Denver",
+   "region": "Colorado foothills",
+   "airports": [
+    "DEN"
+   ]
+  },
+  {
+   "code": "SAN",
+   "name": "San Diego",
+   "region": "Anza-Borrego desert",
+   "airports": [
+    "SAN"
+   ]
+  },
+  {
+   "code": "LAX",
+   "name": "Los Angeles",
+   "region": "Joshua Tree desert",
+   "airports": [
+    "LAX"
+   ]
+  },
+  {
+   "code": "IAH",
+   "name": "Houston",
+   "region": "Piney woods",
+   "airports": [
+    "IAH",
+    "HOU"
+   ]
+  },
+  {
+   "code": "DFW",
+   "name": "Dallas",
+   "region": "Texas grasslands",
+   "airports": [
+    "DFW"
+   ]
+  },
+  {
+   "code": "CLT",
+   "name": "Charlotte",
+   "region": "Linville Gorge country",
+   "airports": [
+    "CLT"
+   ]
+  },
+  {
+   "code": "AVL",
+   "name": "Asheville",
+   "region": "Blue Ridge waterfalls",
+   "airports": [
+    "AVL"
+   ]
+  },
+  {
+   "code": "TRI",
+   "name": "Tri-Cities, TN",
+   "region": "Virginia high country",
+   "airports": [
+    "TRI"
+   ]
+  },
+  {
+   "code": "HSV",
+   "name": "Huntsville",
+   "region": "Sipsey canyons and falls",
+   "airports": [
+    "HSV"
+   ]
+  },
+  {
+   "code": "GSP",
+   "name": "Greenville, SC",
+   "region": "Gorges and creeks",
+   "airports": [
+    "GSP"
+   ]
+  },
+  {
+   "code": "ATL",
+   "name": "Atlanta",
+   "region": "North Georgia mountains",
+   "airports": [
+    "ATL"
+   ]
+  },
+  {
+   "code": "CHA",
+   "name": "Chattanooga",
+   "region": "Cohutta range",
+   "airports": [
+    "CHA"
+   ]
+  },
+  {
+   "code": "TYS",
+   "name": "Knoxville",
+   "region": "Smokies' Carolina side",
+   "airports": [
+    "TYS"
+   ]
+  },
+  {
+   "code": "RDU",
+   "name": "Raleigh",
+   "region": "Carolina coast forests",
+   "airports": [
+    "RDU"
+   ]
+  },
+  {
+   "code": "IND",
+   "name": "Indianapolis",
+   "region": "Hoosier forest lakes",
+   "airports": [
+    "IND"
+   ]
+  },
+  {
+   "code": "CRW",
+   "name": "Charleston, WV",
+   "region": "West Virginia rivers",
+   "airports": [
+    "CRW"
+   ]
+  },
+  {
+   "code": "CKB",
+   "name": "Clarksburg, WV",
+   "region": "Monongahela high country",
+   "airports": [
+    "CKB"
+   ]
+  },
+  {
+   "code": "PIT",
+   "name": "Pittsburgh",
+   "region": "Laurel Highlands and Allegheny",
+   "airports": [
+    "PIT"
+   ]
+  },
+  {
+   "code": "SDF",
+   "name": "Louisville",
+   "region": "Hoosier forest south",
+   "airports": [
+    "SDF"
+   ]
+  },
+  {
+   "code": "CVG",
+   "name": "Cincinnati",
+   "region": "Hoosier forest lakes",
+   "airports": [
+    "CVG"
+   ]
+  },
+  {
+   "code": "XNA",
+   "name": "NW Arkansas",
+   "region": "Ozark mountains",
+   "airports": [
+    "XNA"
+   ]
+  },
+  {
+   "code": "BLV",
+   "name": "St. Louis (Belleville)",
+   "region": "Shawnee bluffs and Ozarks",
+   "airports": [
+    "BLV"
+   ]
+  },
+  {
+   "code": "LIT",
+   "name": "Little Rock",
+   "region": "Ouachita forest",
+   "airports": [
+    "LIT"
+   ]
+  },
+  {
+   "code": "GRR",
+   "name": "Grand Rapids",
+   "region": "Lake Michigan dunes",
+   "airports": [
+    "GRR"
+   ]
+  },
+  {
+   "code": "MSP",
+   "name": "Minneapolis",
+   "region": "Minnesota north woods",
+   "airports": [
+    "MSP"
+   ]
+  },
+  {
+   "code": "FNT",
+   "name": "Flint",
+   "region": "Au Sable River country",
+   "airports": [
+    "FNT"
+   ]
+  },
+  {
+   "code": "SWF",
+   "name": "Newburgh, NY",
+   "region": "Catskills",
+   "airports": [
+    "SWF"
+   ]
+  },
+  {
+   "code": "ALB",
+   "name": "Albany",
+   "region": "Adirondacks and Green Mountains",
+   "airports": [
+    "ALB"
+   ]
+  },
+  {
+   "code": "SYR",
+   "name": "Syracuse",
+   "region": "Adirondacks and Finger Lakes",
+   "airports": [
+    "SYR"
+   ]
+  },
+  {
+   "code": "PBG",
+   "name": "Plattsburgh",
+   "region": "Adirondack lakes",
+   "airports": [
+    "PBG"
+   ]
+  },
+  {
+   "code": "BGR",
+   "name": "Bangor, ME",
+   "region": "Maine woods and ponds",
+   "airports": [
+    "BGR"
+   ]
+  },
+  {
+   "code": "BUF",
+   "name": "Buffalo",
+   "region": "Allegheny forest",
+   "airports": [
+    "BUF"
+   ]
+  },
+  {
+   "code": "ROC",
+   "name": "Rochester",
+   "region": "Finger Lakes forests",
+   "airports": [
+    "ROC"
+   ]
+  },
+  {
+   "code": "ABE",
+   "name": "Allentown",
+   "region": "Pennsylvania forests",
+   "airports": [
+    "ABE"
+   ]
+  },
+  {
+   "code": "AVP",
+   "name": "Scranton",
+   "region": "Pennsylvania forests",
+   "airports": [
+    "AVP"
+   ]
+  },
+  {
+   "code": "CMH",
+   "name": "Columbus, OH",
+   "region": "Wayne forest hollows",
+   "airports": [
+    "CMH",
+    "LCK"
+   ]
+  },
+  {
+   "code": "CAK",
+   "name": "Akron-Canton",
+   "region": "Wayne forest",
+   "airports": [
+    "CAK"
+   ]
+  },
+  {
+   "code": "HTS",
+   "name": "Huntington, WV",
+   "region": "Wayne forest",
+   "airports": [
+    "HTS"
+   ]
+  },
+  {
+   "code": "LEX",
+   "name": "Lexington, KY",
+   "region": "Red River Gorge",
+   "airports": [
+    "LEX"
+   ]
+  },
+  {
+   "code": "BNA",
+   "name": "Nashville",
+   "region": "Big South Fork and the lakes",
+   "airports": [
+    "BNA"
+   ]
+  }
+ ]
+}

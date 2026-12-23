@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Scan nonstop one-way fares between the South Florida airports and every area airport,
+for the Thursdays, Fridays, Sundays and Mondays of the coming weeks (Google Flights data via `fli`).
+
+Usage: scan.py AREAS_JSON OUT_JSON [workers]
+Writes a list of fetch results: {"dir": "out"|"back", "date": "YYYY-MM-DD", "ok": bool, "rows": [...]}.
+Exits non-zero if too many fetches fail (so the site keeps its last good prices).
+"""
+import datetime as dt
+import json
+import os
+import random
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+FLI = os.environ.get("FLI", "fli")
+
+
+def fetch(origins, dests, date):
+    err = ""
+    for attempt in range(3):
+        time.sleep(random.uniform(0.2, 0.8))
+        try:
+            p = subprocess.run([FLI, "flights", origins, dests, date, "-s", "0", "--format", "json"],
+                               capture_output=True, text=True, timeout=150)
+        except subprocess.TimeoutExpired:
+            err = "timeout"
+            continue
+        try:
+            d = json.loads(p.stdout)
+        except Exception:
+            d = None
+        if d and d.get("success") is not False:
+            rows = []
+            for f in d.get("flights") or []:
+                legs = f.get("legs") or (f.get("outbound") or {}).get("legs") or []
+                if not legs or f.get("price") is None:
+                    continue
+                rows.append({"from": legs[0]["departure_airport"]["code"], "to": legs[-1]["arrival_airport"]["code"],
+                             "airline": legs[0]["airline"]["code"], "dep": legs[0]["departure_time"],
+                             "price": f.get("price")})
+            return {"ok": True, "rows": rows}
+        err = (p.stderr or "")[-300:]
+        if "no flights" in err.lower():
+            return {"ok": True, "rows": []}
+        time.sleep(2 + attempt * 3)
+    return {"ok": False, "rows": [], "error": err}
+
+
+def main():
+    cfg = json.load(open(sys.argv[1]))
+    out_path = sys.argv[2]
+    workers = int(sys.argv[3]) if len(sys.argv) > 3 else 4
+    origins = ",".join(cfg["origins"])
+    airports = sorted({ap for a in cfg["areas"] for ap in a["airports"]})
+    groups = [airports[i:i + 7] for i in range(0, len(airports), 7)]
+    today = dt.datetime.now(dt.timezone.utc).date()
+    first_thu = today + dt.timedelta(days=(3 - today.weekday()) % 7 or 7)
+    days = [first_thu + dt.timedelta(d) for d in range(cfg["weeks"] * 7)]
+    outs = [d for d in days if d.weekday() in (3, 4)]
+    backs = [d for d in days if d.weekday() in (6, 0)] + [first_thu + dt.timedelta(cfg["weeks"] * 7 + 3)]
+    tasks = [("out", origins, ",".join(g), str(d)) for g in groups for d in outs]
+    tasks += [("back", ",".join(g), origins, str(d)) for g in groups for d in backs]
+    t0 = time.time()
+
+    def run(t):
+        direction, o, de, date = t
+        return {"dir": direction, "date": date, **fetch(o, de, date)}
+
+    results = []
+    with ThreadPoolExecutor(workers) as ex:
+        for i, r in enumerate(ex.map(run, tasks), 1):
+            results.append(r)
+            if i % 100 == 0:
+                print(f"{i}/{len(tasks)} fetched in {time.time() - t0:.0f}s", flush=True)
+    failed = sum(1 for r in results if not r["ok"])
+    priced = sum(1 for r in results if r["rows"])
+    json.dump({"first_thu": str(first_thu), "results": results}, open(out_path, "w"))
+    print(f"done: {len(results)} fetches, {priced} with flights, {failed} failed, {time.time() - t0:.0f}s")
+    if failed > len(results) * 0.2 or priced < len(results) * 0.3:
+        print("too many failures or too few flights: keeping the old prices")
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

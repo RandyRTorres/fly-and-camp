@@ -1,0 +1,17 @@
+<!doctype html><html lang=en><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>Photo credits · Fly &amp; Camp</title>
+<style>
+body{margin:0;font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:#f7f8f6;color:#16201a;line-height:1.45}
+main{max-width:640px;margin:0 auto;padding:16px 16px 60px}a{color:#1f6f43}
+h1{font-size:1.4rem}li{margin:8px 0;font-size:.92rem}.m{color:#66746b}
+</style></head><body><main>
+<p><a href="./">&lsaquo; Back to Fly &amp; Camp</a></p>
+<h1>Photo credits</h1>
+<p class=m>All photos come from Wikimedia Commons and are used under their free licenses. Many show the wider area around a campsite rather than the exact spot. Tap a photo's name to see its full license.</p>
+<ul id=l><li class=m>Loading...</li></ul>
+<p class=m>Fares come from Google Flights, and live weather comes from the National Weather Service. Campsite details come from Forest Service, BLM, Park Service and state pages and from camper reviews. Always check current rules and fire bans before you go.</p>
+</main><script>
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+fetch("data/sites.json").then(r=>r.json()).then(d=>{document.getElementById("l").innerHTML=d.credits.map(c=>`<li><a href="${esc(c.page)}" target=_blank rel=noopener>${esc(c.file)}</a><br><span class=m>${esc(c.artist)} · ${esc(c.license)}</span></li>`).join("")});
+</script></body></html>

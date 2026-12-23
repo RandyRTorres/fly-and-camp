@@ -1,0 +1,70 @@
+name: Refresh fares and publish
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # every 6 hours
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the Google Flights reader
+        if: github.event_name != 'push'
+        run: pip install "flights==0.11.1"
+
+      - name: Scan weekend fares (about 10 minutes)
+        id: scan
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: python scanner/scan.py scanner/areas.json /tmp/raw.json 4
+
+      - name: Build the fares file
+        id: fares
+        if: steps.scan.outcome == 'success'
+        continue-on-error: true
+        run: python scanner/make_fares.py scanner/areas.json /tmp/raw.json site/data/fares.json
+
+      - name: Save the fresh fares
+        if: steps.fares.outcome == 'success'
+        run: |
+          git config user.name "fares-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/fares.json
+          git commit -m "Refresh fares" || exit 0
+          git pull --rebase --autostash
+          git push
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
