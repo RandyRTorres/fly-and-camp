@@ -18,10 +18,15 @@ from concurrent.futures import ThreadPoolExecutor
 FLI = os.environ.get("FLI", "fli")
 
 
+PAUSE = (float(os.environ.get("SCAN_PAUSE_MIN", "1.5")), float(os.environ.get("SCAN_PAUSE_MAX", "4.0")))
+STOP_AFTER = int(os.environ.get("SCAN_STOP_AFTER_FAILS", "8"))
+state = {"fails_in_row": 0, "stopped": False}
+
+
 def fetch(origins, dests, date):
     err = ""
-    for attempt in range(3):
-        time.sleep(random.uniform(0.2, 0.8))
+    for attempt in range(2):
+        time.sleep(random.uniform(*PAUSE))  # be polite: Google blocks fast bursts
         try:
             p = subprocess.run([FLI, "flights", origins, dests, date, "-s", "0", "--format", "json"],
                                capture_output=True, text=True, timeout=150)
@@ -74,9 +79,14 @@ def main():
 
     def run(t):
         direction, o, de, date, g = t
-        if time.time() - t0 > budget:
+        if state["stopped"] or time.time() - t0 > budget:
             return {"dir": direction, "date": date, "airports": g, "ok": False, "skipped": True, "rows": []}
-        return {"dir": direction, "date": date, "airports": g, **fetch(o, de, date)}
+        r = {"dir": direction, "date": date, "airports": g, **fetch(o, de, date)}
+        state["fails_in_row"] = 0 if r["ok"] else state["fails_in_row"] + 1
+        if state["fails_in_row"] >= STOP_AFTER and not state["stopped"]:
+            state["stopped"] = True
+            print(f"{STOP_AFTER} lookups failed in a row: Google is pushing back, stopping this scan", flush=True)
+        return r
 
     def save(results):
         tmp = out_path + ".tmp"
@@ -96,7 +106,7 @@ def main():
     failed = sum(1 for r in tried if not r["ok"])
     priced = sum(1 for r in tried if r["rows"])
     print(f"done: {len(tried)} of {len(results)} fetches tried, {priced} with flights, {failed} failed, {time.time() - t0:.0f}s")
-    if not tried or failed > len(tried) * 0.2 or priced < len(tried) * 0.3:
+    if state["stopped"] or not tried or failed > len(tried) * 0.2 or priced < len(tried) * 0.3:
         print("too many failures or too few flights: keeping the old prices")
         sys.exit(2)
 

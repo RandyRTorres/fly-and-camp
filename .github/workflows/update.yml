@@ -1,6 +1,6 @@
 name: Publish site and send alerts
 
-# Fares are scanned on the owner's Dell three times a day (Google blocks GitHub's runners) and pushed here.
+# Fares are scanned on the owner's Dell twice a day (Google blocks GitHub's runners) and pushed here.
 # Every push republishes the site; a push that changes the fares also sends cheap-weekend alerts.
 on:
   workflow_dispatch:
