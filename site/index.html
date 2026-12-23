@@ -81,7 +81,7 @@ const sitesOf=a=>D.sites.filter(s=>s.area==a);
 const img=(s,cls)=>s.img?`<img ${cls?`class=${cls}`:""} src="${s.img}" alt="" loading=lazy>`:`<div class="${cls||""} ph"></div>`;
 const total=p=>st.people>1?` · ${st.people} of you about $${p*st.people}`:"";
 const ago=()=>{const h=Math.round((Date.now()-Date.parse(D.updated))/36e5);return h<1?"less than an hour ago":h<48?h+" hour"+(h==1?"":"s")+" ago":Math.round(h/24)+" days ago"};
-function save(){localStorage.setItem("flycamp2",JSON.stringify(st))}
+function save(){localStorage.setItem("flycamp-prefs",JSON.stringify({mon:st.mon,any:st.any,people:st.people}));sessionStorage.setItem("flycamp-dates",JSON.stringify({from:st.from,to:st.to}))}
 function home(){
  const mn=iso(T0),mx=iso(MAXD);
  app().innerHTML=`<div class=top><h1>Fly &amp; Camp</h1><span>${installEvt?`<button class=share id=inst>Install app</button> `:""}${navigator.share?`<button class=share id=sh>Share</button>`:""}</span></div><p class=tag>Cheap weekend flights from South Florida to wild, quiet campsites.</p>
@@ -208,11 +208,13 @@ function route(){const h=location.hash;if(h.startsWith("#area/"))area(h.slice(6)
 Promise.all([fetch("data/sites.json").then(r=>r.json()),fetch("data/fares.json",{cache:"no-cache"}).then(r=>r.json())]).then(([S,F])=>{
  D={areas:S.areas,sites:S.sites,fares:F.fares,updated:F.updated,weeks:F.weeks};
  T0=Date.parse(F.thu0+"T00:00:00Z");MAXD=T0+(F.weeks*7+4)*DAY;
- const today=Date.now()-DAY,start=Math.max(T0,today),def=iso(start+90*DAY);
- try{Object.assign(st,JSON.parse(localStorage.getItem("flycamp2")||"{}"))}catch(e){}
- if(!st.from||Date.parse(st.from)<start)st.from=iso(start);
- if(!st.to||Date.parse(st.to)<Date.parse(st.from))st.to=def;
- if(Date.parse(st.to)>MAXD)st.to=iso(MAXD);
+ // always open on the coming weekends; only the options and party size are remembered between visits
+ const now=new Date(),todayD=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()),start=Math.max(T0,todayD);
+ try{const p=JSON.parse(localStorage.getItem("flycamp-prefs")||"{}");for(const k of ["mon","any","people"])if(k in p)st[k]=p[k]}catch(e){}
+ try{const d=JSON.parse(sessionStorage.getItem("flycamp-dates")||"{}");if(d.from)st.from=d.from;if(d.to)st.to=d.to}catch(e){}
+ if(!st.from||Date.parse(st.from+"T00:00:00Z")<start)st.from=iso(start);
+ if(!st.to||st.to<st.from)st.to=iso(Math.min(Date.parse(st.from+"T00:00:00Z")+56*DAY,MAXD));
+ if(Date.parse(st.to+"T00:00:00Z")>MAXD)st.to=iso(MAXD);
  addEventListener("hashchange",route);route();
 }).catch(()=>{app().innerHTML=`<p class=load>Couldn't load the fares. Please try again in a minute.</p>`});
 </script></body></html>
