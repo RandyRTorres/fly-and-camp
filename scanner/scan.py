@@ -65,25 +65,38 @@ def main():
     days = [first_thu + dt.timedelta(d) for d in range(cfg["weeks"] * 7)]
     outs = [d for d in days if d.weekday() in (3, 4)]
     backs = [d for d in days if d.weekday() in (6, 0)] + [first_thu + dt.timedelta(cfg["weeks"] * 7 + 3)]
-    tasks = [("out", origins, ",".join(g), str(d)) for g in groups for d in outs]
-    tasks += [("back", ",".join(g), origins, str(d)) for g in groups for d in backs]
+    # nearest weekends first, so a scan cut short still covers the next weeks for every area
+    tasks = [("out", origins, ",".join(g), str(d), g) for g in groups for d in outs]
+    tasks += [("back", ",".join(g), origins, str(d), g) for g in groups for d in backs]
+    tasks.sort(key=lambda t: (t[3], t[0], t[2]))
+    budget = float(os.environ.get("SCAN_BUDGET_S", "4800"))
     t0 = time.time()
 
     def run(t):
-        direction, o, de, date = t
-        return {"dir": direction, "date": date, **fetch(o, de, date)}
+        direction, o, de, date, g = t
+        if time.time() - t0 > budget:
+            return {"dir": direction, "date": date, "airports": g, "ok": False, "skipped": True, "rows": []}
+        return {"dir": direction, "date": date, "airports": g, **fetch(o, de, date)}
+
+    def save(results):
+        tmp = out_path + ".tmp"
+        json.dump({"first_thu": str(first_thu), "results": results}, open(tmp, "w"))
+        os.replace(tmp, out_path)
 
     results = []
     with ThreadPoolExecutor(workers) as ex:
         for i, r in enumerate(ex.map(run, tasks), 1):
             results.append(r)
+            if i % 50 == 0:
+                save(results)
             if i % 100 == 0:
                 print(f"{i}/{len(tasks)} fetched in {time.time() - t0:.0f}s", flush=True)
-    failed = sum(1 for r in results if not r["ok"])
-    priced = sum(1 for r in results if r["rows"])
-    json.dump({"first_thu": str(first_thu), "results": results}, open(out_path, "w"))
-    print(f"done: {len(results)} fetches, {priced} with flights, {failed} failed, {time.time() - t0:.0f}s")
-    if failed > len(results) * 0.2 or priced < len(results) * 0.3:
+    save(results)
+    tried = [r for r in results if not r.get("skipped")]
+    failed = sum(1 for r in tried if not r["ok"])
+    priced = sum(1 for r in tried if r["rows"])
+    print(f"done: {len(tried)} of {len(results)} fetches tried, {priced} with flights, {failed} failed, {time.time() - t0:.0f}s")
+    if not tried or failed > len(tried) * 0.2 or priced < len(tried) * 0.3:
         print("too many failures or too few flights: keeping the old prices")
         sys.exit(2)
 

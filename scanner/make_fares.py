@@ -42,6 +42,14 @@ def main():
             prev = None
     first_thu = dt.date.fromisoformat(raw["first_thu"])
     outs, backs = defaultdict(list), defaultdict(list)
+    # which (airport, direction, date) lookups actually succeeded; older scans did not record it
+    covered, tracked = set(), False
+    for r in raw["results"]:
+        if "airports" in r:
+            tracked = True
+            if r.get("ok"):
+                for ap in r["airports"]:
+                    covered.add((ap, r["dir"], r["date"]))
     for r in raw["results"]:
         for x in r.get("rows", []):
             hhmm = x["dep"][11:16]
@@ -60,6 +68,11 @@ def main():
         c = backs.get((o, ap, str(day)), [])
         return min(c) if c else None
 
+    prev_weeks = {}
+    if prev:
+        shift = (dt.date.fromisoformat(prev["thu0"]) - first_thu).days // 7
+        for code, ws in prev.get("fares", {}).items():
+            prev_weeks[code] = {w["w"] + shift: dict(w, w=w["w"] + shift) for w in ws if 0 <= w["w"] + shift < cfg["weeks"]}
     fares = {}
     for area in cfg["areas"]:
         weeks = []
@@ -82,6 +95,11 @@ def main():
                                 if key not in best or opt[0] < best[key][0]:
                                     best[key] = opt
             w = {"w": wi}
+            days = {"out": [thu, thu + dt.timedelta(1)], "back": [thu + dt.timedelta(3), thu + dt.timedelta(4)]}
+            seen = not tracked or all(any((ap, d, str(day)) in covered for ap in area["airports"]) for d in days for day in days[d])
+            if not seen and prev_weeks.get(area["code"], {}).get(wi):
+                weeks.append(prev_weeks[area["code"]][wi])  # this weekend wasn't scanned this time: keep the last prices
+                continue
             for key, opt in best.items():
                 if key[0] == "a" and ("s" + key[1:]) in best and best["s" + key[1:]][0] <= opt[0]:
                     continue  # the any-time choice is no cheaper than the preferred-time one

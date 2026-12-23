@@ -1,14 +1,14 @@
-name: Refresh fares and publish
+name: Publish site and send alerts
 
+# Fares are scanned on the owner's Dell three times a day (Google blocks GitHub's runners) and pushed here.
+# Every push republishes the site; a push that changes the fares also sends cheap-weekend alerts.
 on:
-  schedule:
-    - cron: "17 */6 * * *"   # every 6 hours
   workflow_dispatch:
   push:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -17,73 +17,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  scan:
-    # Seven parallel scans, one slice of airports each (a single runner is too slow).
-    if: github.event_name != 'push'
+  publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [0, 1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v5
         with:
           ref: main
+          fetch-depth: 2
+
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install "flights==0.11.1"
-      - name: Scan this slice of airports
-        continue-on-error: true
-        run: python scanner/scan.py scanner/areas.json raw-${{ matrix.group }}.json 6 ${{ matrix.group }} 7
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with:
-          name: raw-${{ matrix.group }}
-          path: raw-${{ matrix.group }}.json
-          retention-days: 2
-          if-no-files-found: ignore
 
-  publish:
-    needs: scan
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: main   # always publish the newest code and fares
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - uses: actions/download-artifact@v5
-        if: github.event_name != 'push'
-        continue-on-error: true
-        with:
-          pattern: raw-*
-          path: raw
-          merge-multiple: true
-
-      - name: Build the fares file
-        id: fares
-        if: github.event_name != 'push'
-        continue-on-error: true
+      - name: Did the fares change?
+        id: chg
         run: |
-          cp site/data/fares.json /tmp/prev_fares.json
-          python scanner/make_fares.py scanner/areas.json raw site/data/fares.json /tmp/prev_fares.json
-
-      - name: Save the fresh fares
-        if: steps.fares.outcome == 'success'
-        run: |
-          git config user.name "fares-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data/fares.json
-          git commit -m "Refresh fares" || exit 0
-          git pull --rebase --autostash
-          git push
+          if git diff --name-only HEAD~1 HEAD | grep -qx 'site/data/fares.json'; then echo "fares=1" >> "$GITHUB_OUTPUT"; fi
 
       - name: Send cheap-weekend alerts
-        if: steps.fares.outcome == 'success'
+        if: steps.chg.outputs.fares == '1' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}

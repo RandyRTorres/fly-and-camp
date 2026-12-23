@@ -191,7 +191,7 @@ function alertCard(code){
   box.innerHTML=`<b>Cheap weekend alerts</b><div class=small style="margin-top:4px">${isIOS&&!standalone?"On iPhone: tap Share, then Add to Home Screen, then open Fly &amp; Camp from your home screen to turn on alerts.":"Alerts aren't available in this browser."}</div>`;return}
  const steps=priceSteps(code),def=on||steps[1]||steps[0];
  box.innerHTML=`<b>Cheap weekend alert</b><div style="margin-top:6px">Tell me when a weekend to ${esc(a.name)} drops under <select id=thr>${[...new Set([...steps,def])].sort((x,y)=>x-y).map(v=>`<option value=${v} ${v==def?"selected":""}>$${v}</option>`).join("")}</select></div>
- ${on?`<button class="abtn" id=al>Update alert</button> <button class="abtn off" id=aloff>Turn off</button><div class=small style="margin-top:6px">On: you'll get a notification when a weekend here is under $${on}.</div>`:`<button class=abtn id=al>Alert me</button><div class=small style="margin-top:6px">Prices are checked every 6 hours. Uses your ${st.mon?"Sunday or Monday":"Sunday"} return and departure times from the first page.</div>`}`;
+ ${on?`<button class="abtn" id=al>Update alert</button> <button class="abtn off" id=aloff>Turn off</button><div class=small style="margin-top:6px">On: you'll get a notification when a weekend here is under $${on}.</div>`:`<button class=abtn id=al>Alert me</button><div class=small style="margin-top:6px">Prices are checked three times a day. Uses your ${st.mon?"Sunday or Monday":"Sunday"} return and departure times from the first page.</div>`}`;
  const busy=t=>{$("al").disabled=true;$("al").textContent=t};
  $("al").onclick=async()=>{
   try{busy("Turning on...");
