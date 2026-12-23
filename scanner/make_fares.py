@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Turn the raw scan into the site's weekend fares file.
 
-Usage: make_fares.py AREAS_JSON RAW_SCAN_JSON OUT_FARES_JSON
+Usage: make_fares.py AREAS_JSON RAW_SCAN_JSON_OR_DIR OUT_FARES_JSON [PREVIOUS_FARES_JSON]
+Areas missing from the new scan keep their previous weekends (re-dated), so one failed job never empties them.
 
 For each area and each weekend (Thursday index w from first_thu) it keeps the cheapest nonstop round trip
 per person, as compact arrays [price, origin, airport, out_day(0=Thu,1=Fri), out_time, out_airline,
@@ -12,15 +13,35 @@ back_day(3=Sun,4=Mon), back_time, back_airline], in up to four variants:
   b = any time out, back Sunday or Monday (kept only if cheaper than s, m and a)
 """
 import datetime as dt
+import glob
 import json
+import os
 import sys
 from collections import defaultdict
 
 
 def main():
     cfg = json.load(open(sys.argv[1]))
-    raw = json.load(open(sys.argv[2]))
+    src = sys.argv[2]
+    files = sorted(glob.glob(os.path.join(src, "*.json"))) if os.path.isdir(src) else [src]
+    raw = {"first_thu": None, "results": []}
+    for f in files:
+        try:
+            r = json.load(open(f))
+        except Exception:
+            continue
+        raw["first_thu"] = raw["first_thu"] or r["first_thu"]
+        raw["results"] += r["results"]
+    if not raw["first_thu"]:
+        print("no scan results: keeping the old prices")
+        sys.exit(2)
     out_path = sys.argv[3]
+    prev = None
+    if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
+        try:
+            prev = json.load(open(sys.argv[4]))
+        except Exception:
+            prev = None
     first_thu = dt.date.fromisoformat(raw["first_thu"])
     outs, backs = defaultdict(list), defaultdict(list)
     for r in raw["results"]:
@@ -80,6 +101,12 @@ def main():
                 weeks.append(w)
         if weeks:
             fares[area["code"]] = weeks
+        elif prev and area["code"] in prev.get("fares", {}):
+            shift = (dt.date.fromisoformat(prev["thu0"]) - first_thu).days // 7
+            old = [dict(w, w=w["w"] + shift) for w in prev["fares"][area["code"]] if 0 <= w["w"] + shift < cfg["weeks"]]
+            if old:
+                fares[area["code"]] = old
+                print("kept previous prices for", area["code"])
     if len(fares) < len(cfg["areas"]) * 0.5:
         print(f"only {len(fares)} areas have fares: keeping the old prices")
         sys.exit(2)

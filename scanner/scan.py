@@ -2,7 +2,7 @@
 """Scan nonstop one-way fares between the South Florida airports and every area airport,
 for the Thursdays, Fridays, Sundays and Mondays of the coming weeks (Google Flights data via `fli`).
 
-Usage: scan.py AREAS_JSON OUT_JSON [workers]
+Usage: scan.py AREAS_JSON OUT_JSON [workers] [group_index n_groups]
 Writes a list of fetch results: {"dir": "out"|"back", "date": "YYYY-MM-DD", "ok": bool, "rows": [...]}.
 Exits non-zero if too many fetches fail (so the site keeps its last good prices).
 """
@@ -56,6 +56,10 @@ def main():
     origins = ",".join(cfg["origins"])
     airports = sorted({ap for a in cfg["areas"] for ap in a["airports"]})
     groups = [airports[i:i + 7] for i in range(0, len(airports), 7)]
+    if len(sys.argv) > 5:  # scan only one slice of the airport groups (parallel GitHub jobs)
+        gi, gn = int(sys.argv[4]), int(sys.argv[5])
+        groups = [g for i, g in enumerate(groups) if i % gn == gi]
+        print("airports:", " ".join(a for g in groups for a in g))
     today = dt.datetime.now(dt.timezone.utc).date()
     first_thu = today + dt.timedelta(days=(3 - today.weekday()) % 7 or 7)
     days = [first_thu + dt.timedelta(d) for d in range(cfg["weeks"] * 7)]

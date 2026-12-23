@@ -17,33 +17,60 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  scan:
+    # Seven parallel scans, one slice of airports each (a single runner is too slow).
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: main   # always publish the newest fares, even for queued runs
-
+          ref: main
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - run: pip install "flights==0.11.1"
+      - name: Scan this slice of airports
+        continue-on-error: true
+        run: python scanner/scan.py scanner/areas.json raw-${{ matrix.group }}.json 6 ${{ matrix.group }} 7
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: raw-${{ matrix.group }}
+          path: raw-${{ matrix.group }}.json
+          retention-days: 2
+          if-no-files-found: ignore
 
-      - name: Install the Google Flights reader
-        if: github.event_name != 'push'
-        run: pip install "flights==0.11.1"
-
-      - name: Scan weekend fares (about 10 minutes)
-        id: scan
+  publish:
+    needs: scan
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main   # always publish the newest code and fares
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v5
         if: github.event_name != 'push'
         continue-on-error: true
-        run: python scanner/scan.py scanner/areas.json /tmp/raw.json 4
+        with:
+          pattern: raw-*
+          path: raw
+          merge-multiple: true
 
       - name: Build the fares file
         id: fares
-        if: steps.scan.outcome == 'success'
+        if: github.event_name != 'push'
         continue-on-error: true
-        run: python scanner/make_fares.py scanner/areas.json /tmp/raw.json site/data/fares.json
+        run: |
+          cp site/data/fares.json /tmp/prev_fares.json
+          python scanner/make_fares.py scanner/areas.json raw site/data/fares.json /tmp/prev_fares.json
 
       - name: Save the fresh fares
         if: steps.fares.outcome == 'success'
@@ -73,7 +100,7 @@ jobs:
           path: site
 
   deploy:
-    needs: build
+    needs: publish
     runs-on: ubuntu-latest
     environment:
       name: github-pages
