@@ -86,7 +86,9 @@ def main():
         out_day = thu + dt.timedelta(o[3])
         back_day = thu + dt.timedelta(o[6])
         more = len(deals) - 1
-        body = f"{out_day:%a %b} {out_day.day} to {back_day:%a %b} {back_day.day}, from {AP.get(o[1], o[1])}."
+        h, m = map(int, o[4].split(":"))
+        t12 = f"{h % 12 or 12}{':%02d' % m if m else ''} {'pm' if h >= 12 else 'am'}"
+        body = f"Leave {out_day:%a %b} {out_day.day} at {t12} from {AP.get(o[1], o[1])}, back {back_day:%a %b} {back_day.day}."
         if more:
             body += f" Plus {more} more cheap weekend{'s' if more > 1 else ''}."
         payload = {"title": f"{names.get(area, area)} weekend for ${price}", "body": body, "url": f"./#area/{area}", "tag": f"fc-{area}"}
