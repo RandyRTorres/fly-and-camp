@@ -22,6 +22,8 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main   # always publish the newest fares, even for queued runs
 
       - uses: actions/setup-python@v6
         with:

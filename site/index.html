@@ -42,6 +42,8 @@ p{margin:6px 0}ul{margin:6px 0;padding-left:20px}li{margin:4px 0}
 .wk div{font-size:.9rem;padding:8px 0;border-top:1px solid var(--line)}.wk a{color:var(--g)}.wk b{color:var(--ink)}
 .small{font-size:.8rem;color:var(--mute)}
 .load{color:var(--mute);padding:40px 0;text-align:center}
+.sum{font-size:.88rem;background:#eef4ef;border-radius:10px;padding:8px 10px;margin-top:12px}.sum.fl{animation:fl .7s}@keyframes fl{from{background:#bfe3c9}to{background:#eef4ef}}
+.area .p .pt{font-size:.74rem;color:var(--mute);margin-top:2px}
 </style></head><body><main id=app><div class=load>Loading fares...</div></main>
 <script>
 "use strict";
@@ -71,26 +73,44 @@ const total=p=>st.people>1?` · ${st.people} of you about $${p*st.people}`:"";
 const ago=()=>{const h=Math.round((Date.now()-Date.parse(D.updated))/36e5);return h<1?"less than an hour ago":h<48?h+" hour"+(h==1?"":"s")+" ago":Math.round(h/24)+" days ago"};
 function save(){localStorage.setItem("flycamp",JSON.stringify(st))}
 function home(){
- const rows=[],none=[];
- for(const a of D.areas){const ws=weeks(a.code).sort((p,q)=>p.x[0]-q.x[0]);if(ws.length)rows.push({a,b:ws[0]});else none.push(a.name)}
- rows.sort((p,q)=>p.b.x[0]-q.b.x[0]);
  const mn=iso(T0),mx=iso(MAXD);
  app().innerHTML=`<div class=top><h1>Fly &amp; Camp</h1>${navigator.share?`<button class=share id=sh>Share</button>`:""}</div><p class=tag>Cheap weekend flights from South Florida to wild, quiet campsites.</p>
  <div class=dates><label>Weekends from<input type=date id=f min=${mn} max=${mx} value=${st.from}></label><label>Through<input type=date id=t min=${mn} max=${mx} value=${st.to}></label></div>
- <div class=opts>Out ${st.any?"any time Thu or Fri":"Thu after 4 pm or Fri before 11 am"} · back ${st.mon?"Sun or Mon":"Sunday"} · ${st.people==1?"per person":st.people+" people"} · <a href=# id=chg>Change</a></div>
+ <div class=opts id=opts></div>
  <div class=more id=more><label>Leave any time Thursday or Friday<input type=checkbox id=any ${st.any?"checked":""}></label><label>Come back Monday if it's cheaper<input type=checkbox id=mon ${st.mon?"checked":""}></label><label>People<select id=pp>${[1,2,3,4,5,6,7,8].map(v=>`<option ${v==st.people?"selected":""}>${v}</option>`).join("")}</select></label></div>
- <div class=list>${rows.map(({a,b})=>{const s=sitesOf(a.code);const dry=s.every(x=>x.flags.includes("alcohol"));return `<a class=area href="#area/${a.code}">${img(s[0])}<div class=t><b>${esc(a.name)}</b><div class=s>${short(b)} · ${esc(APS[b.x[1]]||b.x[1])} · ${s.length} site${s.length>1?"s":""}</div>${dry?`<div class="s warn">No drinking allowed</div>`:""}</div><div class=p><b>$${b.x[0]}</b></div></a>`}).join("")||"<p class=quiet>No weekend flights in these dates. Try a wider range.</p>"}</div>
- ${none.length?`<p class=quiet>No flights at those times in your dates: ${none.map(esc).join(", ")}.${st.any?"":` <a href=# id=anyl style="color:var(--g);font-weight:600">Show flights at any time Thu or Fri</a>`}</p>`:""}
- <p class=quiet>Cheapest nonstop round trip per person for each weekend, from Fort Lauderdale, Palm Beach, Vero Beach, Melbourne, Orlando and Sanford. Google Flights prices, updated ${ago()}; seats sell out, so tap through for the live price. Bags cost extra. Rules change, so check fire bans before you go. <a href="credits.html">Photo credits</a></p>`;
- $("f").onchange=()=>{st.from=$("f").value;if(st.to<st.from)st.to=st.from;save();home()};
- $("t").onchange=()=>{st.to=$("t").value;if(st.to<st.from)st.from=st.to;save();home()};
- $("chg").onclick=e=>{e.preventDefault();$("more").classList.toggle("on")};
- const keepOpen=()=>{save();home();$("more").classList.add("on")};
- $("mon").onchange=()=>{st.mon=$("mon").checked;keepOpen()};
- $("any").onchange=()=>{st.any=$("any").checked;keepOpen()};
- $("pp").onchange=()=>{st.people=Number($("pp").value);keepOpen()};
- if($("anyl"))$("anyl").onclick=e=>{e.preventDefault();st.any=true;save();home()};
+ <div id=res></div>`;
+ const ok=v=>/^\d{4}-\d\d-\d\d$/.test(v);
+ const onDate=e=>{const f=$("f").value,t=$("t").value;if(!ok(f)||!ok(t))return;
+  st.from=f;st.to=t;
+  if(st.to<st.from){if(e&&e.target.id=="f"){st.to=iso(Math.min(Date.parse(st.from+"T00:00:00Z")+30*DAY,MAXD));$("t").value=st.to}
+   else{st.from=iso(Math.max(Date.parse(st.to+"T00:00:00Z")-30*DAY,T0));$("f").value=st.from}}
+  save();list();flash()};
+ for(const id of ["f","t"])for(const ev of ["input","change"])$(id).addEventListener(ev,onDate);
+ const re=()=>{save();opts();list();flash()};
+ $("mon").onchange=()=>{st.mon=$("mon").checked;re()};
+ $("any").onchange=()=>{st.any=$("any").checked;re()};
+ $("pp").onchange=()=>{st.people=Number($("pp").value);re()};
  if($("sh"))$("sh").onclick=()=>navigator.share({title:"Fly & Camp",text:"Cheap weekend flights to wild campsites",url:location.href.split("#")[0]}).catch(()=>{});
+ opts();list();
+}
+function opts(){
+ $("opts").innerHTML=`Out ${st.any?"any time Thu or Fri":"Thu after 4 pm or Fri before 11 am"} · back ${st.mon?"Sun or Mon":"Sunday"} · ${st.people==1?"per person":st.people+" people"} · <a href=# id=chg>Change</a>`;
+ $("chg").onclick=e=>{e.preventDefault();$("more").classList.toggle("on")};
+}
+function flash(){const r=$("sum");if(r){r.classList.remove("fl");void r.offsetWidth;r.classList.add("fl")}}
+function list(){
+ const rows=[],none=[];
+ for(const a of D.areas){const ws=weeks(a.code).sort((p,q)=>p.x[0]-q.x[0]);if(ws.length)rows.push({a,b:ws[0]});else none.push(a.name)}
+ rows.sort((p,q)=>p.b.x[0]-q.b.x[0]);
+ const f=Date.parse(st.from+"T00:00:00Z"),t=Date.parse(st.to+"T00:00:00Z");
+ let n=0,first=-1,last=-1;
+ for(let w=0;w<D.weeks;w++){if(dOf(w,0)>=f&&dOf(w,st.mon?4:3)<=t){n++;if(first<0)first=w;last=w}}
+ const sum=n?`Cheapest weekend for each place, ${wd(dOf(first,0))} ${md(dOf(first,0))} to ${wd(dOf(last,st.mon?4:3))} ${md(dOf(last,st.mon?4:3))} · ${n} weekend${n>1?"s":""}`:`Pick dates that include a Thursday through ${st.mon?"Monday":"Sunday"}.`;
+ $("res").innerHTML=`<div class=sum id=sum>${sum}</div>
+ <div class=list>${rows.map(({a,b})=>{const s=sitesOf(a.code);const dry=s.every(x=>x.flags.includes("alcohol"));return `<a class=area href="#area/${a.code}">${img(s[0])}<div class=t><b>${esc(a.name)}</b><div class=s>${short(b)} · ${esc(APS[b.x[1]]||b.x[1])} · ${s.length} site${s.length>1?"s":""}</div>${dry?`<div class="s warn">No drinking allowed</div>`:""}</div><div class=p><b>$${b.x[0]}</b>${st.people>1?`<div class=pt>$${b.x[0]*st.people} for ${st.people}</div>`:""}</div></a>`}).join("")||(n?"<p class=quiet>No weekend flights in these dates. Try a wider range.</p>":"")}</div>
+ ${none.length&&n?`<p class=quiet>No flights at those times in your dates: ${none.map(esc).join(", ")}.${st.any?"":` <a href=# id=anyl style="color:var(--g);font-weight:600">Show flights at any time Thu or Fri</a>`}</p>`:""}
+ <p class=quiet>Cheapest nonstop round trip per person for each weekend, from Fort Lauderdale, Palm Beach, Vero Beach, Melbourne, Orlando and Sanford. Google Flights prices, updated ${ago()}; seats sell out, so tap through for the live price. Bags cost extra. Rules change, so check fire bans before you go. <a href="credits.html">Photo credits</a></p>`;
+ if($("anyl"))$("anyl").onclick=e=>{e.preventDefault();st.any=true;$("any").checked=true;save();opts();list();flash()};
 }
 function area(code){
  const a=D.areas.find(x=>x.code==code);if(!a)return home();
@@ -126,7 +146,7 @@ async function live(x){const el=$("live");
  }catch(e){el.textContent="Live weather couldn't load right now."}}
 function route(){const h=location.hash;if(h.startsWith("#area/"))area(h.slice(6));else if(h.startsWith("#site/"))site(h.slice(6));else home()}
 Promise.all([fetch("data/sites.json").then(r=>r.json()),fetch("data/fares.json",{cache:"no-cache"}).then(r=>r.json())]).then(([S,F])=>{
- D={areas:S.areas,sites:S.sites,fares:F.fares,updated:F.updated};
+ D={areas:S.areas,sites:S.sites,fares:F.fares,updated:F.updated,weeks:F.weeks};
  T0=Date.parse(F.thu0+"T00:00:00Z");MAXD=T0+(F.weeks*7+4)*DAY;
  const today=Date.now()-DAY,start=Math.max(T0,today),def=iso(start+90*DAY);
  try{Object.assign(st,JSON.parse(localStorage.getItem("flycamp")||"{}"))}catch(e){}
